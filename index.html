@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Jogo do Impostor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#ffd23f;--ink:#1a1423;--card:#fff;--red:#e63946;--blue:#3a5bff;--green:#2a9d6f;--mut:#6b6275}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Rubik,system-ui,sans-serif;min-height:100vh}
+main{max-width:560px;margin:0 auto;padding:20px 16px 60px}
+h1{font-size:clamp(36px,10vw,52px);line-height:1;margin:8px 0 4px;font-weight:900;letter-spacing:-1px}
+h2{font-size:22px;margin:0 0 12px;font-weight:900}
+.sub{color:#5a4a1a;margin:0 0 20px}
+.card{background:var(--card);border:3px solid var(--ink);border-radius:18px;box-shadow:5px 5px 0 var(--ink);padding:18px;margin:0 0 18px}
+label{display:block;font-weight:700;font-size:14px;margin:12px 0 6px}
+input{width:100%;font:inherit;font-size:17px;padding:12px 14px;border:3px solid var(--ink);border-radius:12px;background:#fff;color:var(--ink)}
+input:focus,button:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+button{font:inherit;font-weight:700;font-size:17px;min-height:48px;padding:10px 18px;border:3px solid var(--ink);border-radius:12px;background:var(--ink);color:#fff;cursor:pointer;width:100%;margin-top:12px;box-shadow:3px 3px 0 rgba(0,0,0,.25)}
+button:active{transform:translate(2px,2px);box-shadow:none}
+button.sec{background:#fff;color:var(--ink)}
+button.red{background:var(--red)}button.blue{background:var(--blue)}
+button.mini{width:auto;min-height:40px;margin:0;padding:6px 12px;font-size:15px}
+button:disabled{opacity:.5}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.row>*{flex:1}
+.step{display:flex;align-items:center;gap:8px}.step b{min-width:44px;text-align:center;font-size:22px}
+.step button{width:48px;margin:0;padding:0;font-size:22px}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.grid3 label{margin-top:4px}
+@media(max-width:420px){.grid3{grid-template-columns:1fr}}
+.code{font-size:44px;font-weight:900;letter-spacing:8px;line-height:1}
+.qr{width:120px;height:120px;border:3px solid var(--ink);border-radius:10px;background:#fff}
+ul.pl{list-style:none;padding:0;margin:0}
+ul.pl li{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:2px dashed #ddd}
+ul.pl li:last-child{border:0}
+.nm{flex:1;font-weight:700;overflow-wrap:anywhere}
+.dead .nm{text-decoration:line-through;color:var(--mut)}
+.tag{font-size:13px;font-weight:700;padding:2px 8px;border-radius:99px;border:2px solid var(--ink);white-space:nowrap}
+.tag.imp{background:var(--red);color:#fff}.tag.ok{background:var(--green);color:#fff}
+.pts{font-weight:900;white-space:nowrap}
+.secret{border:3px solid var(--ink);border-radius:22px;min-height:200px;display:grid;place-items:center;text-align:center;padding:20px;cursor:pointer;user-select:none;box-shadow:6px 6px 0 var(--ink);margin-bottom:18px;transition:transform .2s}
+.secret.hid{background:repeating-linear-gradient(45deg,#1a1423 0 14px,#2b2238 14px 28px);color:#fff}
+.secret.trip{background:#fff}.secret.imp{background:var(--red);color:#fff}
+.secret .big{font-size:clamp(30px,9vw,46px);font-weight:900;line-height:1.05;overflow-wrap:anywhere}
+.secret small{display:block;font-size:14px;opacity:.8;margin-top:8px}
+.timer{font-size:64px;font-weight:900;text-align:center;line-height:1;font-variant-numeric:tabular-nums}
+.timer.low{color:var(--red)}
+.banner{text-align:center;padding:22px 16px}.banner .big{font-size:30px;font-weight:900;line-height:1.1}
+.banner.imp{background:var(--red);color:#fff}.banner.trip{background:var(--green);color:#fff}
+ol.ordem{margin:0;padding-left:28px;font-weight:700;font-size:18px}ol.ordem li{padding:4px 0}
+.vote{display:grid;gap:8px}.vote button{margin:0;background:#fff;color:var(--ink);text-align:left}
+.vote button.sel{background:var(--blue);color:#fff}
+.muted{color:var(--mut)}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:12px 18px;border-radius:12px;font-weight:700;max-width:90vw;display:none;z-index:9}
+.link{font-size:14px;overflow-wrap:anywhere}
+@media(prefers-reduced-motion:reduce){.secret{transition:none}}
+</style>
+</head>
+<body>
+<main id="app"><h1>Impostor</h1><p class="sub">Carregando...</p></main>
+<div id="toast"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+{
+// ====== CONFIGURE AQUI (Supabase > Project Settings > API) ======
+const SUPABASE_URL = 'https://arywzdkjeexlfrhmiuqe.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_FbRz1g0RmXQaTh-hD09gqw_UFPjt_pq';
+// ================================================================
+
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const app = document.getElementById('app');
+const KEY = 'impostor_sessao';
+let ses = null, sala = null, jogs = [], papel = null, seg = null, offset = 0, canal = null;
+let revelado = false, rodadaVista = 0, form = {max: 8, imp: 1, tempo: 120};
+try { ses = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
+
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const nome = id => esc((jogs.find(j => j.id === id) || {}).nome || '?');
+const salvar = () => { try { ses ? localStorage.setItem(KEY, JSON.stringify(ses)) : localStorage.removeItem(KEY); } catch (e) {} };
+const toast = m => { const t = document.getElementById('toast'); t.textContent = m; t.style.display = 'block'; clearTimeout(toast.h); toast.h = setTimeout(() => t.style.display = 'none', 3200); };
+const linkSala = () => location.origin + location.pathname + '?sala=' + sala.codigo;
+
+async function rpc(fn, args) {
+  const { data, error } = await sb.rpc(fn, args);
+  if (error) { toast(error.message); throw error; }
+  return data;
+}
+const M = (fn, extra = {}) => rpc(fn, { p_codigo: ses.codigo, p_token: ses.token, ...extra }).then(carregar);
+
+// ---------- dados ----------
+async function carregar() {
+  if (!ses) return render();
+  const [a, b] = await Promise.all([
+    sb.from('salas').select('*').eq('codigo', ses.codigo).maybeSingle(),
+    sb.from('jogadores').select('*').eq('sala', ses.codigo).order('entrou_em')
+  ]);
+  if (!a.data) { sair('A sala não existe mais.'); return; }
+  sala = a.data; jogs = b.data || [];
+  if (ses.tipo === 'mestre' && !form.ok) form = { max: sala.max_jogadores, imp: sala.num_impostores, tempo: sala.tempo_discussao, ok: 1 };
+  if (ses.tipo === 'jogador') {
+    const { data } = await sb.rpc('meu_papel', { p_token: ses.token });
+    if (!data) { sair('Você não está mais nessa sala.'); return; }
+    papel = data;
+  } else if (sala.fase !== 'lobby') {
+    const { data } = await sb.rpc('mestre_segredos', { p_codigo: ses.codigo, p_token: ses.token });
+    seg = data;
+  } else seg = null;
+  if (sala.rodada !== rodadaVista) { revelado = false; rodadaVista = sala.rodada; }
+  render();
+}
+let deb;
+const recarregar = () => { clearTimeout(deb); deb = setTimeout(carregar, 120); };
+
+function conectar() {
+  if (canal) sb.removeChannel(canal);
+  canal = sb.channel('sala-' + ses.codigo)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'salas', filter: 'codigo=eq.' + ses.codigo }, recarregar)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'jogadores', filter: 'sala=eq.' + ses.codigo }, recarregar)
+    .subscribe();
+  carregar();
+}
+function sair(msg) {
+  if (canal) sb.removeChannel(canal);
+  ses = null; sala = null; jogs = []; papel = null; seg = null; canal = null; form.ok = 0; salvar(); render();
+  if (msg) toast(msg);
+}
+setInterval(() => { if (ses && !document.hidden) carregar(); }, 5000);
+sb.rpc('agora').then(({ data }) => { if (data) offset = new Date(data) - Date.now(); });
+
+// ---------- timer ----------
+setInterval(() => {
+  const el = document.getElementById('timer');
+  if (!el || !sala) return;
+  if (!sala.timer_fim) { el.textContent = '--:--'; el.className = 'timer'; return; }
+  const s = Math.max(0, Math.ceil((new Date(sala.timer_fim) - (Date.now() + offset)) / 1000));
+  el.textContent = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+  el.className = 'timer' + (s <= 10 ? ' low' : '');
+}, 250);
+
+// ---------- pedaços de tela ----------
+const stepper = (k, min, max, passo = 1) => `<div class="step"><button class="sec" data-act="menos" data-k="${k}" data-min="${min}" data-p="${passo}" aria-label="menos">-</button><b>${form[k]}</b><button class="sec" data-act="mais" data-k="${k}" data-max="${max}" data-p="${passo}" aria-label="mais">+</button></div>`;
+const configCampos = () => `<div class="grid3">
+  <div><label>Jogadores</label>${stepper('max', 3, 20)}</div>
+  <div><label>Impostores</label>${stepper('imp', 1, 9)}</div>
+  <div><label>Discussão (s)</label>${stepper('tempo', 15, 900, 15)}</div></div>`;
+
+function placar(opts = {}) {
+  const imps = opts.imps || [];
+  return `<ul class="pl">${jogs.map(j => `<li class="${j.vivo || sala.fase === 'lobby' || sala.fase === 'fim' ? '' : 'dead'}">
+    <span class="nm">${esc(j.nome)}${ses.tipo === 'jogador' && j.id === papel.jogador_id ? ' (você)' : ''}</span>
+    ${imps.includes(j.id) ? '<span class="tag imp">impostor</span>' : ''}
+    ${opts.votos && j.vivo ? (j.votou ? '<span class="tag ok">votou</span>' : '<span class="tag">...</span>') : ''}
+    <span class="pts">${j.pontos} pt</span>
+    ${opts.kick ? `<button class="mini sec" data-act="kick" data-id="${j.id}" aria-label="expulsar">x</button>` : ''}</li>`).join('') || '<li class="muted">Ninguém entrou ainda.</li>'}</ul>`;
+}
+
+function textoResultado() {
+  const r = sala.resultado; if (!r) return '';
+  const cont = (r.contagem || []).map(c => `${nome(c.id)}: ${c.votos}`).join(' · ');
+  let h = r.eliminado
+    ? `<div class="big">${nome(r.eliminado)} foi expulso.</div><p>${r.era_impostor ? 'Era um impostor!' : 'Não era impostor.'}</p>`
+    : `<div class="big">Ninguém foi expulso.</div><p>Empate ou a maioria pulou.</p>`;
+  h += `<p class="muted">${cont || 'Sem votos'}${r.pulos ? ' · pularam: ' + r.pulos : ''}</p>`;
+  if ('acertou' in r) h += `<p><b>Chute do impostor:</b> ${r.chute ? '"' + esc(r.chute) + '"' : 'pulado'} ${r.acertou ? '(acertou!)' : '(errou)'}</p>`;
+  return h;
+}
+
+function telaFim() {
+  if (sala.fase !== 'fim' || !sala.vencedor) return '';
+  const rv = sala.revelacao || {};
+  const imp = sala.vencedor === 'impostores';
+  return `<div class="card banner ${imp ? 'imp' : 'trip'}"><div class="big">${imp ? 'Impostores venceram!' : 'Tripulação venceu!'}</div>
+    <p>A palavra era <b>${esc(rv.palavra)}</b><br>Impostor${(rv.impostores || []).length > 1 ? 'es' : ''}: ${(rv.impostores || []).map(nome).join(', ')}</p>
+    ${sala.resultado && 'acertou' in sala.resultado ? `<p>Chute: ${sala.resultado.chute ? '"' + esc(sala.resultado.chute) + '"' : 'pulado'}</p>` : ''}</div>`;
+}
+
+const ordem = () => `<ol class="ordem">${(sala.ordem_fala || []).filter(id => (jogs.find(j => j.id === id) || {}).vivo).map(id => `<li>${nome(id)}</li>`).join('')}</ol>`;
+
+// ---------- telas ----------
+function telaInicio() {
+  const q = new URLSearchParams(location.search).get('sala') || '';
+  return `<h1>Impostor</h1><p class="sub">Todo mundo recebe a palavra. Menos o impostor.</p>
+  <form class="card" data-form="entrar"><h2>Entrar numa sala</h2>
+    <label for="ecod">Código da sala</label><input id="ecod" maxlength="4" autocomplete="off" style="text-transform:uppercase;letter-spacing:4px;font-weight:900" value="${esc(q.toUpperCase())}">
+    <label for="enome">Seu nome</label><input id="enome" maxlength="20" autocomplete="nickname">
+    <button class="blue" type="submit">Entrar</button></form>
+  <div class="card"><h2>Criar sala</h2><p class="muted" style="margin:0">Você vira o mestre: escolhe a palavra e conduz a partida, sem jogar.</p>
+    ${configCampos()}<button data-act="criar">Criar sala</button></div>`;
+}
+
+function telaMestre() {
+  const f = sala.fase, imps = (seg && seg.impostores) || [];
+  let h = `<div class="card row" style="align-items:center"><div><div class="muted">Sala</div><div class="code">${esc(sala.codigo)}</div>
+    <div class="link muted">${esc(linkSala())}</div><button class="mini sec" data-act="copiar" style="margin-top:8px">Copiar link</button></div>
+    <img class="qr" style="flex:none" alt="QR code da sala" src="https://api.qrserver.com/v1/create-qr-code/?size=240x240&margin=6&data=${encodeURIComponent(linkSala())}"></div>`;
+  if (f === 'lobby' || f === 'fim') {
+    h += telaFim();
+    h += `<div class="card"><h2>Jogadores (${jogs.length}/${sala.max_jogadores})</h2>${placar({ kick: true })}</div>
+      <div class="card"><h2>${f === 'fim' ? 'Nova partida' : 'Começar'}</h2>
+      <label for="mpal">Palavra secreta</label><input id="mpal" maxlength="40" autocomplete="off" placeholder="ex: pizza">
+      <button class="red" data-act="iniciar">Distribuir papéis</button>
+      <details style="margin-top:14px"><summary><b>Configurações</b> (${sala.max_jogadores} jogadores, ${sala.num_impostores} impostor${sala.num_impostores > 1 ? 'es' : ''}, ${sala.tempo_discussao}s)</summary>
+      ${configCampos()}<button class="sec" data-act="config">Salvar configurações</button></details></div>`;
+  } else {
+    h += `<div class="card"><div class="muted">Rodada ${sala.rodada} · palavra</div><div style="font-size:30px;font-weight:900">${esc(seg && seg.palavra)}</div></div>`;
+    if (f === 'discussao') h += `<div class="card"><h2>Discussão</h2><div id="timer" class="timer">--:--</div>
+      <div class="row"><button class="blue" data-act="timer">Iniciar ${sala.tempo_discussao}s</button><button class="sec" data-act="parar">Parar</button></div>
+      <h2 style="margin-top:18px">Ordem de fala</h2>${ordem()}<button class="red" data-act="votacao">Abrir votação</button></div>`;
+    if (f === 'votacao') {
+      const vivos = jogs.filter(j => j.vivo), votaram = vivos.filter(j => j.votou).length;
+      h += `<div class="card"><h2>Votação: ${votaram}/${vivos.length}</h2>${placar({ imps, votos: true })}
+        <button class="red" data-act="fechar">Encerrar votação</button></div>`;
+    }
+    if (f === 'resultado') h += `<div class="card banner">${textoResultado()}<button class="blue" data-act="proxima">Próxima discussão</button></div>`;
+    if (f === 'chute') h += `<div class="card banner">${textoResultado()}<p><b>${nome(sala.chutador)}</b> está tentando adivinhar a palavra...</p>
+      <button class="sec" data-act="pularchute">Pular chute</button></div>`;
+    if (f !== 'votacao') h += `<div class="card"><h2>Jogadores</h2>${placar({ imps })}</div>`;
+    h += `<button class="sec" data-act="cancelar">Cancelar partida</button>`;
+  }
+  return h + `<button class="sec" data-act="sairmestre">Fechar painel do mestre</button>`;
+}
+
+function telaJogador() {
+  const f = sala.fase, eu = jogs.find(j => j.id === papel.jogador_id) || {};
+  let h = `<p class="sub" style="margin:4px 0 16px">Sala <b>${esc(sala.codigo)}</b> · ${esc(eu.nome)}</p>`;
+  if (f === 'lobby') return h + `<div class="card"><h2>Esperando o mestre começar</h2><p class="muted">${jogs.length}/${sala.max_jogadores} jogadores · ${sala.num_impostores} impostor${sala.num_impostores > 1 ? 'es' : ''}</p>${placar()}</div>
+    <button class="sec" data-act="sairjog">Sair da sala</button>`;
+  if (f === 'fim') return h + telaFim() + `<div class="card"><h2>Placar</h2>${placar()}<p class="muted">Esperando o mestre começar outra partida.</p></div>
+    <button class="sec" data-act="sairjog">Sair da sala</button>`;
+
+  const cls = !revelado ? 'hid' : papel.impostor ? 'imp' : 'trip';
+  h += `<div class="secret ${cls}" data-act="revelar" role="button" tabindex="0">${!revelado
+    ? `<div><div class="big">Toque para ver</div><small>Esconda a tela dos outros</small></div>`
+    : papel.impostor ? `<div><div class="big">Você é o IMPOSTOR</div><small>Descubra a palavra sem se entregar. Toque para esconder.</small></div>`
+    : `<div><small>A palavra é</small><div class="big">${esc(papel.palavra)}</div><small>Toque para esconder</small></div>`}</div>`;
+  if (!eu.vivo) h += `<div class="card banner"><div class="big">Você foi eliminado</div><p class="muted">Pode assistir, mas não vota.</p></div>`;
+
+  if (f === 'discussao') h += `<div class="card"><div id="timer" class="timer">--:--</div><h2 style="margin-top:14px">Ordem de fala</h2>${ordem()}</div>`;
+  if (f === 'votacao') {
+    if (eu.vivo) h += `<div class="card"><h2>Quem é o impostor?</h2><div class="vote">${jogs.filter(j => j.vivo && j.id !== eu.id).map(j =>
+      `<button class="${eu.votou && papel.voto === j.id ? 'sel' : ''}" data-act="votar" data-id="${j.id}">${esc(j.nome)}</button>`).join('')}
+      <button class="${eu.votou && !papel.voto ? 'sel' : ''}" data-act="votar" data-id="">Pular voto</button></div>
+      <p class="muted">${eu.votou ? 'Voto registrado. Dá pra trocar até o mestre encerrar.' : 'Escolha alguém.'}</p></div>`;
+    else h += `<div class="card"><h2>Votação rolando...</h2></div>`;
+  }
+  if (f === 'resultado') h += `<div class="card banner">${textoResultado()}<p class="muted">Esperando o mestre.</p></div>`;
+  if (f === 'chute') h += sala.chutador === eu.id
+    ? `<form class="card" data-form="chute"><h2>Te pegaram! Última chance</h2><p>Acerte a palavra e os impostores vencem.</p>
+       <input id="jchute" maxlength="40" autocomplete="off" placeholder="Seu chute"><button class="red" type="submit">Chutar</button></form>`
+    : `<div class="card banner">${textoResultado()}<p><b>${nome(sala.chutador)}</b> está tentando adivinhar a palavra...</p></div>`;
+  return h + `<div class="card"><h2>Jogadores</h2>${placar()}</div>`;
+}
+
+function render() {
+  const foco = document.activeElement && document.activeElement.id, vals = {};
+  document.querySelectorAll('input[id]').forEach(i => vals[i.id] = i.value);
+  if (!SUPABASE_URL.startsWith('http')) { app.innerHTML = '<h1>Impostor</h1><div class="card">Configure SUPABASE_URL e SUPABASE_KEY no index.html.</div>'; return; }
+  app.innerHTML = !ses || !sala ? telaInicio() : ses.tipo === 'mestre' ? telaMestre() : telaJogador();
+  for (const id in vals) { const i = document.getElementById(id); if (i && vals[id]) i.value = vals[id]; }
+  if (foco && document.getElementById(foco)) document.getElementById(foco).focus();
+}
+
+// ---------- ações ----------
+const acoes = {
+  menos: b => { form[b.dataset.k] = Math.max(+b.dataset.min, form[b.dataset.k] - +b.dataset.p); render(); },
+  mais: b => { form[b.dataset.k] = Math.min(+b.dataset.max, form[b.dataset.k] + +b.dataset.p); render(); },
+  criar: async () => {
+    const r = await rpc('criar_sala', { p_max: form.max, p_impostores: form.imp, p_tempo: form.tempo });
+    ses = { tipo: 'mestre', codigo: r.codigo, token: r.token }; salvar(); conectar();
+  },
+  config: () => M('mestre_config', { p_max: form.max, p_impostores: form.imp, p_tempo: form.tempo }).then(() => toast('Salvo')),
+  iniciar: () => M('mestre_iniciar', { p_palavra: document.getElementById('mpal').value }),
+  timer: () => M('mestre_timer', { p_segundos: sala.tempo_discussao }),
+  parar: () => M('mestre_timer', { p_segundos: 0 }),
+  votacao: () => M('mestre_abrir_votacao'),
+  fechar: () => M('mestre_fechar_votacao'),
+  proxima: () => M('mestre_proxima'),
+  pularchute: () => M('mestre_pular_chute'),
+  cancelar: () => { if (acoes.cancelar.ok) { acoes.cancelar.ok = 0; return M('mestre_cancelar'); } else { acoes.cancelar.ok = 1; toast('Toque de novo para cancelar sem pontuar'); setTimeout(() => acoes.cancelar.ok = 0, 3000); } },
+  kick: b => M('mestre_expulsar', { p_jogador: b.dataset.id }),
+  copiar: () => navigator.clipboard.writeText(linkSala()).then(() => toast('Link copiado'), () => toast(linkSala())),
+  sairmestre: () => sair(),
+  sairjog: () => rpc('sair', { p_token: ses.token }).then(() => sair()),
+  revelar: () => { revelado = !revelado; render(); },
+  votar: b => rpc('votar', { p_token: ses.token, p_alvo: b.dataset.id || null }).then(carregar)
+};
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-act]'); if (!b || b.disabled) return;
+  const r = acoes[b.dataset.act](b); if (r && r.catch) r.catch(() => {});
+});
+document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.dataset.act === 'revelar') { e.preventDefault(); acoes.revelar(); } });
+document.addEventListener('submit', async e => {
+  e.preventDefault();
+  const f = e.target.dataset.form;
+  try {
+    if (f === 'entrar') {
+      const r = await rpc('entrar_sala', { p_codigo: document.getElementById('ecod').value, p_nome: document.getElementById('enome').value });
+      ses = { tipo: 'jogador', codigo: r.codigo, token: r.token }; salvar();
+      history.replaceState(null, '', location.pathname); conectar();
+    }
+    if (f === 'chute') await rpc('chutar', { p_token: ses.token, p_chute: document.getElementById('jchute').value }).then(carregar);
+  } catch (err) {}
+});
+
+if (ses) conectar(); else render();
+}
+</script>
+</body>
+</html>
